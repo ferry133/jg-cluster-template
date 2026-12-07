@@ -1233,6 +1233,19 @@ cluster_name: "xxxxxx"
 # chamber_token: ""
 # chamber_url: ""
 
+# chamber_sign_token (cluster-level): the login credential of the chamber-sign
+# account, for the chamber/chamber-sign-notify extra (jg-extras#32). That extra
+# posts a message naming ferry133 when someone names chamber-sign in a room.
+# Rendered into Secret chamber-sign-notify in namespace chamber. Refused unless
+# extras lists both chamber/chamber and chamber/chamber-sign-notify. Absent
+# renders nothing; the extra without it runs and logs that the credential is
+# missing.
+# Use the credential the account already has. Do NOT mint a new one for this:
+# `chamber-members mint` replaces the account's password, and the signing app
+# on the phone signs in with that password.
+#
+# chamber_sign_token: ""
+
 # im_session_keep (cluster-level): keeps the base im's terminal session running
 # when nobody has the terminal open (jgct#276).
 #   absent / false  (default) a session exists only after someone opens
