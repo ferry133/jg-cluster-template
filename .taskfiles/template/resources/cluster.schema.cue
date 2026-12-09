@@ -952,13 +952,16 @@ import (
 	// covered until it is added here. `home-assistant` added 2026-10-26 for the
 	// jg-extras Home Assistant extra (jg-extras#13), before the extra moves in.
 	// `chamber` added 2026-11-22 for the jg-extras Matrix server (jg-extras#27,
-	// jgct#266), after it was already in jg-extras main.
+	// jgct#266), after it was already in jg-extras main. `hindsight`,
+	// `rakazo`, `rakazo-sandboxes` added 2026-12-10 (jgct#282): jg-extras#35
+	// brought them into jg-extras main and jgct#281 missed them, so this
+	// guard went red on jgct main at 580bc1c.
 	#ReservedNamespaces: [
 		"cert-manager", "chamber", "claudecode", "db", "default", "factory",
-		"flux-system", "freepbx", "home-assistant", "ingress-nginx", "kube-node-lease",
-		"kube-public", "kube-system", "lan-address", "linebot",
+		"flux-system", "freepbx", "hindsight", "home-assistant", "ingress-nginx",
+		"kube-node-lease", "kube-public", "kube-system", "lan-address", "linebot",
 		"longhorn-system", "monitoring", "mqtt", "network", "observability",
-		"omni", "storage",
+		"omni", "rakazo", "rakazo-sandboxes", "storage",
 	]
 
 	// RFC 1123 label: the name becomes a Namespace (default `[name]`) and the
