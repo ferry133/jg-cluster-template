@@ -220,6 +220,14 @@ def main() -> int:
                 ("vet-hindsight-no-key", with_extras(base, HINDSIGHT), False),
                 ("vet-cpu-limit-bad", with_extras(base, RAKAZO, rakazo_owner_email=EMAIL,
                                                   rakazo_sandbox_cpu_limit="two"), False),
+                # jgct#282: a bare number passes YAML as a string here but lands
+                # as an int in the ConfigMap after Flux substitution.
+                ("vet-cpu-limit-bare-number", with_extras(base, RAKAZO, rakazo_owner_email=EMAIL,
+                                                          rakazo_sandbox_cpu_limit="2"), False),
+                ("vet-cpu-limit-decimal", with_extras(base, RAKAZO, rakazo_owner_email=EMAIL,
+                                                      rakazo_sandbox_cpu_limit="1.5"), False),
+                ("vet-cpu-limit-millicores", with_extras(base, RAKAZO, rakazo_owner_email=EMAIL,
+                                                         rakazo_sandbox_cpu_limit="2000m"), True),
             )
             for name, fx, accept in vets:
                 problem = tr.vet(args.tree, fx, [])

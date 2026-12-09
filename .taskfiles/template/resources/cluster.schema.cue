@@ -850,9 +850,11 @@ import (
 	rakazo_better_auth_secret?: string & !=""
 	rakazo_screen_proxy_secret?: string & !=""
 	rakazo_owner_password?: string & !=""
-	// Per bot computer; Kubernetes CPU quantity. Default 2 (in jg-extras);
-	// a single 4-CPU node needs 500m.
-	rakazo_sandbox_cpu_limit?: string & =~"^[0-9]+(\\.[0-9]+)?m?$"
+	// Per bot computer, in millicores. Default 2000m (in jg-extras); a single
+	// 4-CPU node needs 500m. The m is required: a bare "2" reaches the
+	// ConfigMap as an integer after Flux substitution and is refused
+	// (jg-extras#38, jgct#282).
+	rakazo_sandbox_cpu_limit?: string & =~"^[1-9][0-9]*m$"
 	hindsight_anthropic_api_key?: string & !=""
 	hindsight_postgres_password?: string & !=""
 	if list.Contains(extras, "rakazo/rakazo") {
