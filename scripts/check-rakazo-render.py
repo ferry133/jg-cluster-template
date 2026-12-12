@@ -21,10 +21,15 @@ maintains:
    claudecode_* fallback; the cookie is base64url(HMAC(age key,
    "rakazo-oauth2-cookie:<cluster>")), recomputed here, and differs from
    claude-code's. Without the field RAKAZO_EXTERNAL is `off`.
+3c. **open** (jg-extras#44): `rakazo_external_gate: false` moves only
+   RAKAZO_EXTERNAL, to `open`, and renders no gate key -- also on a cluster
+   with no claudecode Auth0 values. `rakazo_external_gate: true` renders
+   byte-identical to leaving it out.
 4. **Refusals**, each for its own reason and with no value in the message: a
    rakazo_* field without the rakazo extra; a hindsight_* field without the
    hindsight extra; a pin that is not 64 lowercase hex; a gate pin while the
-   route is off; the route on with no Auth0 value to fall back to. cue vet refuses rakazo
+   route is off; the route on with no Auth0 value to fall back to;
+   rakazo_external_gate while the route is off; a gate pin with the gate off. cue vet refuses rakazo
    without rakazo_owner_email and hindsight without its key, and accepts the
    good scenarios.
 
@@ -140,6 +145,28 @@ def check_external(label: str, plain: dict[str, bytes], files: dict[str, bytes],
     return bad
 
 
+def check_open(label: str, plain: dict[str, bytes], files: dict[str, bytes]) -> list[str]:
+    """jg-extras#44: rakazo_external: true with rakazo_external_gate: false,
+    against the same cluster with the route off: no key appears or goes,
+    only RAKAZO_EXTERNAL moves, and it moves to `open`; nothing of the gate
+    renders, and nothing but cluster-secrets differs."""
+    bad = []
+    p, s = secrets(plain), secrets(files)
+    if set(s) != set(p):
+        bad.append(f"[{label}] keys appeared {sorted(set(s) - set(p))} / went {sorted(set(p) - set(s))}; the ungated route adds none")
+    changed = sorted(k for k in set(p) & set(s) if p[k] != s[k])
+    if changed != ["RAKAZO_EXTERNAL"]:
+        bad.append(f"[{label}] keys that moved: {changed}, want only RAKAZO_EXTERNAL")
+    if s.get("RAKAZO_EXTERNAL") != "open":
+        bad.append(f"[{label}] RAKAZO_EXTERNAL is {s.get('RAKAZO_EXTERNAL')!r}, expected 'open'")
+    if EXTERNAL_KEYS & set(s):
+        bad.append(f"[{label}] gate keys rendered with no gate: {sorted(EXTERNAL_KEYS & set(s))}")
+    stray = [d for d in tr.diff_names(plain, files) if d != f"differs: {CS}"]
+    if stray:
+        bad.append(f"[{label}] more than cluster-secrets moved: {stray}")
+    return bad
+
+
 def check_on(label: str, quiet: dict[str, bytes], files: dict[str, bytes], key: Path,
              cluster: str, hindsight: bool, pins: dict | None = None) -> list[str]:
     bad, pins = [], pins or {}
@@ -190,6 +217,14 @@ REFUSALS = [
     ("external-on-without-auth0",
      lambda: with_extras(fixture("appliance-minimal"), RAKAZO, rakazo_owner_email=EMAIL, rakazo_external=True),
      "the login gate has no value for: rakazo_auth0_domain (or claudecode_auth0_domain)"),
+    # jg-extras#44
+    ("external-gate-while-off",
+     lambda: with_extras(fixture(BASE), RAKAZO, rakazo_owner_email=EMAIL, rakazo_external_gate=False),
+     "rakazo_external_gate but rakazo_external is not true"),
+    ("external-open-with-pin",
+     lambda: with_extras(fixture(BASE), RAKAZO, rakazo_owner_email=EMAIL, rakazo_external=True,
+                         rakazo_external_gate=False, rakazo_auth0_domain=OTHER_DOMAIN),
+     "rakazo_auth0_domain but rakazo_external_gate is false"),
     ("pin-not-hex64",
      lambda: with_extras(fixture(BASE), RAKAZO, rakazo_owner_email=EMAIL, rakazo_encryption_key="not-hex-and-short"),
      "rakazo_encryption_key is set but is not 64 lowercase hex"),
@@ -264,6 +299,24 @@ def main() -> int:
                     passed += 1
                     print(f"ok  [{label}] exactly the five gate keys appear, RAKAZO_EXTERNAL flips to on, "
                           "each value is the pin or the claudecode_* fallback; nothing else moved")
+            # 2c. the public route without the gate (jg-extras#44); the
+            #     appliance-minimal cluster has no claudecode Auth0 values, so
+            #     a gate that sneaked back in would be refused there, not pass.
+            for label, fx_base in (("rakazo-external-open", base), ("rakazo-external-open-no-auth0", fixture("appliance-minimal"))):
+                plain_o = render(with_extras(fx_base, RAKAZO, rakazo_owner_email=EMAIL))
+                bad = check_open(label, plain_o, render(with_extras(fx_base, RAKAZO, rakazo_owner_email=EMAIL,
+                                                                   rakazo_external=True, rakazo_external_gate=False)))
+                failures += bad
+                if not bad:
+                    passed += 1
+                    print(f"ok  [{label}] RAKAZO_EXTERNAL becomes open and is the only key that moves; no gate key renders")
+            # gate: true is the default spelled out: byte-identical to leaving it out
+            if render(with_extras(base, RAKAZO, rakazo_owner_email=EMAIL, rakazo_external=True, rakazo_external_gate=True)) \
+                    != render(with_extras(base, RAKAZO, rakazo_owner_email=EMAIL, rakazo_external=True)):
+                failures.append("[rakazo-external-gate-true] rakazo_external_gate: true renders differently from leaving it out")
+            else:
+                passed += 1
+                print("ok  [rakazo-external-gate-true] rakazo_external_gate: true renders byte-identical to the default")
             # the optional CPU limit
             s = secrets(render(with_extras(base, RAKAZO, rakazo_owner_email=EMAIL, rakazo_sandbox_cpu_limit="500m")))
             if s.get("RAKAZO_SANDBOX_CPU_LIMIT") != "500m":
@@ -303,6 +356,10 @@ def main() -> int:
                                                       rakazo_sandbox_cpu_limit="1.5"), False),
                 ("vet-external-on", with_extras(base, RAKAZO, rakazo_owner_email=EMAIL, rakazo_external=True), True),
                 ("vet-external-not-bool", with_extras(base, RAKAZO, rakazo_owner_email=EMAIL, rakazo_external="yes"), False),
+                ("vet-external-open", with_extras(base, RAKAZO, rakazo_owner_email=EMAIL, rakazo_external=True,
+                                                  rakazo_external_gate=False), True),
+                ("vet-external-gate-not-bool", with_extras(base, RAKAZO, rakazo_owner_email=EMAIL, rakazo_external=True,
+                                                           rakazo_external_gate="no"), False),
                 ("vet-cpu-limit-millicores", with_extras(base, RAKAZO, rakazo_owner_email=EMAIL,
                                                          rakazo_sandbox_cpu_limit="2000m"), True),
             )
