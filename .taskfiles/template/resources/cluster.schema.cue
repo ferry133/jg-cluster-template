@@ -206,8 +206,9 @@ import (
 	storage_class_overrides: {
 		claudecode_db?:  #BlockClass
 		chamber?:        #BlockClass
-		// factory's claude-config claim. Unset is local-path, NOT
-		// db_storage_class (ferry133/jg-extras#59).
+		// factory's PVC (`factory/factory`; the HelmRelease's persistence
+		// key is claude-config). Unset is local-path, NOT db_storage_class
+		// (ferry133/jg-extras#59).
 		factory?:        #BlockClass
 		freepbx?:        #BlockClass
 		// freepbx's mariadb-data alone; unset falls back to `freepbx`, then
